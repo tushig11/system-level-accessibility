@@ -1,0 +1,78 @@
+name: Tester feedback
+description: Share what happened when you tried the MCP server on your product.
+title: "[Tester feedback] "
+labels: ["tester-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. Honest feedback, including what did not work, is the most useful kind.
+
+        **This issue is public.** Leave out company names, internal URLs, credentials and anything else private. Describe your product in general terms.
+
+  - type: textarea
+    id: product
+    attributes:
+      label: What you tried it on
+      description: The kind of product, the stack and the team size. No company secrets.
+      placeholder: "Example: B2B dashboard, React 19 + Vite, our own component library, about 12 engineers."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tools
+    attributes:
+      label: What you tried
+      multiple: true
+      options:
+        - assess_maturity (team assessment)
+        - review_markup (snippet review)
+        - generate_enforcement_artifact (CI, PR template, Definition of Done, manual test script)
+        - get_pattern (implementation patterns)
+        - generate-accessible-ui prompt (AI-generated UI)
+        - system-accessibility-review prompt
+        - Something else
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: Assistant and client
+      description: Which assistant or MCP client you used.
+      placeholder: "Example: Claude Code, Claude Desktop, Cursor"
+
+  - type: textarea
+    id: weakest-layer
+    attributes:
+      label: Weakest layer
+      description: Which layer did the assessment say was weakest, and did that match what you already knew?
+      placeholder: "Example: It said L4 Enforcement. That matched: axe runs in CI but does not block merges."
+
+  - type: textarea
+    id: wrong-or-missed
+    attributes:
+      label: Findings that were wrong or missed
+      description: For review_markup, paste the smallest snippet that shows the problem, what it reported, and what you expected.
+      render: markdown
+
+  - type: textarea
+    id: changed
+    attributes:
+      label: What you changed because of it
+      description: Anything you fixed, added or decided because of the tool.
+
+  - type: textarea
+    id: not-trusted
+    attributes:
+      label: What you would not trust it for
+      description: Where it felt wrong, overconfident or not useful.
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you submit
+      options:
+        - label: I left out anything private, such as company names, internal URLs, code I may not share, and credentials.
+          required: true
+        - label: You may quote this feedback, with credit to my GitHub username, when writing about the methodology.

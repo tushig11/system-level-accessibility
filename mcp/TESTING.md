@@ -28,7 +28,7 @@ Follow the install steps in the [README](README.md), then restart your assistant
 
 ## Send feedback
 
-Open an issue with the [tester feedback form](../../../issues/new?template=tester-feedback.yml). Please include:
+Open an issue with the [tester feedback form](https://github.com/tushig11/system-level-accessibility/issues/new?template=tester-feedback.yml). Please include:
 
 - What you tried it on (kind of product and stack, not a company secret).
 - Which layer it said was weakest, and whether that matched what you already knew.
