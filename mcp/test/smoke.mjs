@@ -325,5 +325,56 @@ ok("line numbers survive comment removal", () => assert.deepEqual(afterComment.f
 const glob = await call("review_markup", { code: '<input type="file" accept="image/*" aria-label="Upload" />\n<img src="a.png" />' });
 ok("glob in attribute does not hide later findings", () => assert.deepEqual(glob.findings.map((f) => f.rule), ["img-alt"]));
 
+// ---- #2: ids with regex special characters do not crash the review
+for (const id of ["a(b", "q[", "a.b", "a+b", "a*b", "a?b", "a|b", "a\\b", "a^b", "a)b", "a]b"]) {
+  const r = await call("review_markup", { code: `<input id="${id}" placeholder="x" />` });
+  ok(`id "${id}" is reviewed without throwing`, () => assert.deepEqual(r.findings.map((f) => f.rule), ["placeholder-as-label"]));
+}
+const specialLabelled = await call("review_markup", { code: '<label htmlFor="a.b">A</label><input id="a.b" placeholder="x" />' });
+ok("a label for an id with special characters still matches", () => assert.equal(specialLabelled.findings.length, 0));
+const dotIsLiteral = await call("review_markup", { code: '<label htmlFor="aXb">A</label><input id="a.b" placeholder="x" />' });
+ok("a dot in an id is literal, not a wildcard", () => assert.deepEqual(dotIsLiteral.findings.map((f) => f.rule), ["placeholder-as-label"]));
+
+// ---- #3: a label must match the id exactly
+const prefixLabel = await call("review_markup", { code: '<label htmlFor="email-confirm">Confirm</label>\n<input id="email" placeholder="Email" />' });
+ok("label for a longer id does not label the shorter id", () =>
+  assert.deepEqual(prefixLabel.findings.map((f) => [f.line, f.rule]), [[2, "placeholder-as-label"]]));
+const suffixLabel = await call("review_markup", { code: '<label htmlFor="email2">E</label><input id="email" />' });
+ok("label for id email2 does not label id email", () => assert.deepEqual(suffixLabel.findings.map((f) => f.rule), ["input-label-unverified"]));
+for (const label of ['htmlFor="email"', "htmlFor='email'", 'htmlFor={"email"}', "htmlFor={`email`}", 'for="email"']) {
+  const r = await call("review_markup", { code: `<label ${label}>Email</label><input id="email" placeholder="you@example.com" />` });
+  ok(`exact match via ${label} counts as a label`, () => assert.equal(r.findings.length, 0));
+}
+
+// ---- #4: an empty aria-label is not an accessible name
+const emptyNames = await call("review_markup", {
+  code: [
+    '<button aria-label=""><Icon /></button>',
+    '<button aria-label={""}><Icon /></button>',
+    '<a href="/x" aria-label=" "><Icon /></a>',
+    '<button title=""><Icon /></button>',
+    '<input aria-label="" />',
+    '<select aria-labelledby=""><option>a</option></select>',
+  ].join("\n"),
+});
+ok("empty aria-label, aria-labelledby and title are not names", () =>
+  assert.deepEqual(emptyNames.findings.map((f) => [f.line, f.rule]), [
+    [1, "button-name"],
+    [2, "button-name"],
+    [3, "link-name"],
+    [4, "button-name"],
+    [5, "input-label"],
+    [6, "input-label"],
+  ]));
+const realNames = await call("review_markup", {
+  code: [
+    '<button aria-label="Close"><Icon /></button>',
+    '<button aria-label={t("close")}><Icon /></button>',
+    '<button aria-labelledby="close-label"><Icon /></button>',
+    '<input aria-label="Search" />',
+  ].join("\n"),
+});
+ok("non-empty and dynamic names still count", () => assert.equal(realNames.findings.length, 0));
+
 await client.close();
 console.log(`\n${passed} checks passed`);
