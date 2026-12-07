@@ -94,6 +94,24 @@ function hasAttr(attrs: string, name: string): boolean {
   return new RegExp(`(^|\\s)${name}(\\s*=|\\s|/|$)`, "i").test(attrs);
 }
 
+/** Escape a string for literal use inside a RegExp. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * True when the attribute is present and could provide a name.
+ * Empty values (`aria-label=""`, `aria-label={""}`, or a bare attribute) provide no name.
+ * A dynamic expression (`aria-label={t("close")}`) cannot be checked statically, so it counts as a name.
+ */
+function hasNonEmptyAttr(attrs: string, name: string): boolean {
+  if (!hasAttr(attrs, name)) return false;
+  const value = attrValue(attrs, name);
+  if (value === undefined) return !new RegExp(`(^|\\s)${name}(\\s|/|$)`, "i").test(attrs); // bare attribute: empty
+  const literal = value.match(/^(["'`])([\s\S]*)\1$/);
+  return (literal ? literal[2] : value).trim().length > 0;
+}
+
 function attrValue(attrs: string, name: string): string | undefined {
   const m = attrs.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|\\{([^}]*)\\})`, "i"));
   if (!m) return undefined;
@@ -224,7 +242,9 @@ export function reviewMarkup(rawSrc: string): ReviewResult {
     // 4. Buttons and links without an accessible name
     if ((name === "button" || name === "a") && !spread) {
       const named =
-        hasAttr(t.attrs, "aria-label") || hasAttr(t.attrs, "aria-labelledby") || hasAttr(t.attrs, "title");
+        hasNonEmptyAttr(t.attrs, "aria-label") ||
+        hasNonEmptyAttr(t.attrs, "aria-labelledby") ||
+        hasNonEmptyAttr(t.attrs, "title");
       if (!named && !innerHasName(innerOf(src, t))) {
         add({
           rule: name === "button" ? "button-name" : "link-name",
@@ -243,7 +263,7 @@ export function reviewMarkup(rawSrc: string): ReviewResult {
     if ((name === "input" || name === "select" || name === "textarea") && !spread) {
       const type = (attrValue(t.attrs, "type") ?? "text").toLowerCase();
       if (!(name === "input" && SKIP_INPUT_TYPES.has(type))) {
-        const named = hasAttr(t.attrs, "aria-label") || hasAttr(t.attrs, "aria-labelledby");
+        const named = hasNonEmptyAttr(t.attrs, "aria-label") || hasNonEmptyAttr(t.attrs, "aria-labelledby");
         const lastOpen = src.toLowerCase().lastIndexOf("<label", t.start);
         const lastClose = src.toLowerCase().lastIndexOf("</label", t.start);
         const wrapped = lastOpen > lastClose;
@@ -251,7 +271,9 @@ export function reviewMarkup(rawSrc: string): ReviewResult {
           const id = attrValue(t.attrs, "id");
           const staticId = id && !id.includes("{") && !id.includes("$") ? id.replace(/^["'`]|["'`]$/g, "") : undefined;
           const labelForPresent = staticId
-            ? new RegExp(`(htmlFor|for)\\s*=\\s*["'{]\\s*["'\`]?${staticId}\\b`, "i").test(src)
+            ? // The id must match exactly: escaped so special characters are literal (#2), and
+              // closed by the same quote so "email" does not match htmlFor="email-confirm" (#3).
+              new RegExp(`(htmlFor|for)\\s*=\\s*(?:\\{\\s*)?(["'\`])${escapeRegExp(staticId)}\\2`, "i").test(src)
             : true;
           const placeholder = name !== "select" && hasAttr(t.attrs, "placeholder");
           if (placeholder && (!id || (staticId && !labelForPresent))) {
